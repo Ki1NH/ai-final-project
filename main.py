@@ -15,20 +15,23 @@ import config
 
 def 읽기(경로):
     """CSV 파일을 읽어 사전 목록으로 돌려준다."""
-    행들 = []
-    try:
-        with open(경로, encoding="utf-8") as f:
-            for 행 in csv.DictReader(f):
-                행들.append(행)
-    except:
-        return []
-    return 행들
+    for 인코딩 in ("utf-8-sig", "cp949", "utf-8"):
+        try:
+            with open(경로, encoding=인코딩) as f:
+                return list(csv.DictReader(f))
+        except UnicodeDecodeError:
+            continue
+        except FileNotFoundError:
+            print("파일을 찾을 수 없습니다:", 경로)
+            return []
+    return []
 
 
 def 정제(행들, 설정):
-    """쓸 수 없는 행을 걸러 내고 (날짜, 분류, 수치) 목록으로 바꾼다."""
+    """쓸 수 없는 행과 중복 행을 걸러 내고 (날짜, 분류, 수치) 목록으로 바꾼다."""
     남김 = []
-    버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0}
+    본_행 = set()
+    버림 = {"수치가 비어 있음": 0, "숫자가 아님": 0, "범위 밖": 0, "중복 행": 0}
 
     for 행 in 행들:
         분류 = 행[설정["분류열"]]
@@ -48,7 +51,13 @@ def 정제(행들, 설정):
             버림["범위 밖"] += 1
             continue
 
-        남김.append((행[설정["날짜열"]], 분류, 값))
+        항목 = (행[설정["날짜열"]], 분류, 값)
+        if 항목 in 본_행:
+            버림["중복 행"] += 1
+            continue
+
+        본_행.add(항목)
+        남김.append(항목)
 
     return 남김, 버림
 
